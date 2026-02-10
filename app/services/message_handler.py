@@ -22,7 +22,7 @@ def process_incoming(context: dict) -> None:
     phone_number_id = context.get("phone_number_id", "")
     message_for_db = (message_text or "") if isinstance(message_text, str) else ""
 
-    if handle_flow(phone, action, message_text, phone_number_id):
+    if handle_flow(phone, action, message_text, phone_number_id, context=context):
         return
 
     store_enquiry(phone, action, message_for_db)

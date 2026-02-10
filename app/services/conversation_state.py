@@ -9,8 +9,11 @@ from app.models.conversation_state import ConversationState
 
 logger = logging.getLogger(__name__)
 
+STATE_AWAITING_FLOW_CHOICE = "awaiting_flow_choice"
 STATE_AWAITING_SERVICE_CHOICE = "awaiting_service_choice"
 STATE_AWAITING_BOOK_ENQUIRY = "awaiting_book_enquiry"
+STATE_AWAITING_MULTI_CHOICE = "awaiting_multi_choice"
+STATE_AWAITING_MULTI_BOOK = "awaiting_multi_book"
 STATE_AWAITING_ENQUIRY_DETAILS = "awaiting_enquiry_details"
 
 

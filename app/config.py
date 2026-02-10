@@ -24,5 +24,11 @@ class Settings(BaseSettings):
     # Admin API (optional): if set, GET /admin/enquiries requires X-API-Key header
     admin_api_key: str = ""
 
+    # WhatsApp Flows (optional): flow_name or flow_id for multi-select services flow; if set, "Multiple services" sends Flow instead of list
+    whatsapp_flow_name: str = ""
+
+    # Welcome image (optional): HTTPS URL for image shown as header when user says Hi (two-button message). Use WELCOME_IMAGE_URL in .env.
+    welcome_image_url: str = ""
+
 
 settings = Settings()

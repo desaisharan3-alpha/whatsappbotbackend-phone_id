@@ -11,5 +11,5 @@ class ConversationState(Base):
 
     phone: Mapped[str] = mapped_column(String(32), primary_key=True)
     state: Mapped[str] = mapped_column(String(64), nullable=False)
-    selected_service: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    selected_service: Mapped[str | None] = mapped_column(String(256), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
