@@ -47,7 +47,10 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | `WHATSAPP_PHONE_ID` | For sending | Business phone number ID from Meta. |
 | `WEBHOOK_VERIFY_TOKEN` | For webhook | String you set in Meta app; must match when Meta verifies the webhook. |
 | `ADMIN_API_KEY` | Optional | If set, `GET /admin/enquiries` requires header `X-API-Key: <value>`. |
+| `WELCOME_IMAGE_URL` | Optional | Full HTTPS URL of the welcome image when user says Hi. If not set, the app uses `APP_PUBLIC_URL` + `/static/` + `WELCOME_IMAGE_PATH`. |
+| `APP_PUBLIC_URL` | Optional | Public base URL of this app (e.g. `https://your-app.run.app` or ngrok URL). Used to build the welcome image URL from the file in `static/` when `WELCOME_IMAGE_URL` is not set. |
+| `WELCOME_IMAGE_PATH` | Optional | Filename under `static/` for the welcome image (default `mvad.png`). Only used when `APP_PUBLIC_URL` is set and `WELCOME_IMAGE_URL` is not. |
 | `API_PORT` | Optional | Default `8000`. |
 | `LOG_LEVEL` | Optional | Default `INFO`. |
 
-Create a `.env` file in the project root with these variables (do not commit `.env`).
+Copy `.env.example` to `.env`, then fill in your values (do not commit `.env`).

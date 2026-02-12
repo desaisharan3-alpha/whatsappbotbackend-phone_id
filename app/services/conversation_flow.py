@@ -12,6 +12,7 @@ from app.services.conversation_state import (
     STATE_AWAITING_SERVICE_CHOICE,
     clear_state,
     get_state,
+    set_seen_list_welcome,
     set_state,
 )
 from app.config import settings
@@ -37,6 +38,7 @@ LIST_BODY = (
     "We build scalable Websites, Mobile Apps & Custom Software for startups and enterprises.\n\n"
     "Explore our services below:"
 )
+LIST_BODY_SUBSEQUENT = "Tap below to view services."
 LIST_FOOTER = "🌐 mvaditsolutions.com | 📞 +91 702223008"
 LIST_BUTTON = "View Services"
 LIST_SECTIONS = [
@@ -106,12 +108,12 @@ BOOK_ENQUIRY_BUTTONS = [{"id": "book_enquiry", "title": "Book Enquiry"}]
 # Multi-select flow: keyword and Add more / Done
 MULTI_KEYWORD_ACTIONS = {"services", "options"}
 ADD_MORE_DONE_BUTTONS = [
-    {"id": "add_more", "title": "Add more"},
-    {"id": "done", "title": "Done"},
+    {"id": "add_more", "title": "Add another"},
+    {"id": "done", "title": "I'm done"},
 ]
-MULTI_ADDED_MSG = "Added {title}. Add more or Done?"
-MULTI_SELECT_ONE = "Please select at least one service."
-MULTI_SUMMARY_MSG = "You selected: {titles}. Tap Book Enquiry to confirm."
+MULTI_ADDED_MSG = "We've added **{title}**. Would you like to add another service, or are you done? Tap a button below."
+MULTI_SELECT_ONE = "Please select at least one service to continue."
+MULTI_SUMMARY_MSG = "Here's what you selected: {titles}. Please tap **Book Enquiry** below to submit your enquiry."
 
 CONFIRMATION_MESSAGE = (
     "Your enquiry has been successfully booked. Our team will get in touch with you shortly.\n\n"
@@ -125,7 +127,7 @@ INVALID_BOOK_ENQUIRY = "Please tap Book Enquiry to confirm."
 HI_ACTIONS = {"hi", "hello"}
 
 # After Hi: choose one service or multiple services (discovery)
-FLOW_CHOICE_BODY = "Choose one service, or add multiple and send one enquiry."
+FLOW_CHOICE_BODY = "Would you like to explore one service or add multiple services in a single enquiry? Choose an option below."
 FLOW_CHOICE_BUTTONS = [
     {"id": "one_service", "title": "One service"},
     {"id": "multiple_services", "title": "Multiple services"},
@@ -139,7 +141,32 @@ FLOW_MULTI_BODY = "Tap the button below to select one or more services, then sub
 WELCOME_IMAGE_CAPTION = "Welcome to MVAD IT Solutions"
 
 
-def _send_multi_select_message(phone_number_id: str, phone: str) -> None:
+def _list_sections_excluding(already_selected: set[str]) -> list[dict]:
+    """
+    Build list sections with already-selected service ids removed, plus a "Done" section
+    with one row "I'm done" so the user can finish from the list.
+    """
+    sections_out: list[dict] = []
+    for sec in LIST_SECTIONS:
+        title = sec.get("title") or ""
+        rows_in = sec.get("rows") or []
+        rows_out = [
+            r
+            for r in rows_in
+            if (r.get("id") or "").strip().lower() not in already_selected
+        ]
+        if title and rows_out:
+            sections_out.append({"title": title, "rows": rows_out})
+    sections_out.append({
+        "title": "Done",
+        "rows": [{"id": "done", "title": "I'm done", "description": ""}],
+    })
+    return sections_out
+
+
+def _send_multi_select_message(
+    phone_number_id: str, phone: str, list_body: str | None = None
+) -> None:
     """Send Flow (checkboxes) if whatsapp_flow_name is set, else interactive list (add-one-by-one)."""
     flow_name = (settings.whatsapp_flow_name or "").strip()
     if flow_name:
@@ -153,11 +180,12 @@ def _send_multi_select_message(phone_number_id: str, phone: str) -> None:
             flow_name=flow_name,
         )
     else:
+        body = list_body or LIST_BODY
         send_interactive_list(
             phone_number_id,
             phone,
             LIST_HEADER,
-            LIST_BODY,
+            body,
             LIST_FOOTER,
             LIST_BUTTON,
             LIST_SECTIONS,
@@ -206,6 +234,10 @@ def handle_flow(
     if action_lower in HI_ACTIONS:
         set_state(phone, STATE_AWAITING_FLOW_CHOICE, None)
         header_url = (settings.welcome_image_url or "").strip()
+        if not header_url and (settings.app_public_url or "").strip():
+            base = (settings.app_public_url or "").strip().rstrip("/")
+            path = (settings.welcome_image_path or "mvad.png").strip().lstrip("/")
+            header_url = f"{base}/static/{path}"
         if not header_url:
             logger.info("Welcome image skipped: WELCOME_IMAGE_URL not set.")
         else:
@@ -228,19 +260,23 @@ def handle_flow(
     if state_result.state == STATE_AWAITING_FLOW_CHOICE:
         if action_lower == "one_service":
             set_state(phone, STATE_AWAITING_SERVICE_CHOICE, None)
+            list_body = LIST_BODY_SUBSEQUENT if state_result.has_seen_list_welcome else LIST_BODY
             send_interactive_list(
                 phone_number_id,
                 phone,
                 LIST_HEADER,
-                LIST_BODY,
+                list_body,
                 LIST_FOOTER,
                 LIST_BUTTON,
                 LIST_SECTIONS,
             )
+            set_seen_list_welcome(phone)
             return True
         if action_lower == "multiple_services":
             set_state(phone, STATE_AWAITING_MULTI_CHOICE, "")
-            _send_multi_select_message(phone_number_id, phone)
+            list_body = LIST_BODY_SUBSEQUENT if state_result.has_seen_list_welcome else LIST_BODY
+            _send_multi_select_message(phone_number_id, phone, list_body=list_body)
+            set_seen_list_welcome(phone)
             return True
         send_text_message(phone_number_id, phone, INVALID_SERVICE_CHOICE)
         send_interactive_buttons(phone_number_id, phone, FLOW_CHOICE_BODY, FLOW_CHOICE_BUTTONS)
@@ -268,29 +304,20 @@ def handle_flow(
         if action_lower in VALID_SERVICE_ACTIONS:
             current = (state_result.selected_service or "").strip()
             parts = [p.strip() for p in current.split(",") if p.strip()]
-            if action_lower not in parts:
-                parts.append(action_lower)
+            if action_lower in parts:
+                return True
+            parts.append(action_lower)
             new_list = ",".join(parts)
             set_state(phone, STATE_AWAITING_MULTI_CHOICE, new_list)
-            title = ROW_ID_TO_TITLE.get(action_lower, action_lower)
-            body = MULTI_ADDED_MSG.format(title=title)
-            send_interactive_buttons(phone_number_id, phone, body, ADD_MORE_DONE_BUTTONS)
-            return True
-        if action_lower == "add_more":
-            send_interactive_list(
-                phone_number_id,
-                phone,
-                LIST_HEADER,
-                LIST_BODY,
-                LIST_FOOTER,
-                LIST_BUTTON,
-                LIST_SECTIONS,
-            )
-            return True
-        if action_lower == "done":
-            current = (state_result.selected_service or "").strip()
-            if not current:
-                send_text_message(phone_number_id, phone, MULTI_SELECT_ONE)
+            if state_result.has_seen_list_welcome:
+                send_interactive_buttons(
+                    phone_number_id,
+                    phone,
+                    LIST_BODY_SUBSEQUENT,
+                    ADD_MORE_DONE_BUTTONS,
+                )
+            else:
+                sections = _list_sections_excluding(set(parts))
                 send_interactive_list(
                     phone_number_id,
                     phone,
@@ -298,8 +325,50 @@ def handle_flow(
                     LIST_BODY,
                     LIST_FOOTER,
                     LIST_BUTTON,
-                    LIST_SECTIONS,
+                    sections,
                 )
+            set_seen_list_welcome(phone)
+            return True
+        if action_lower == "add_more":
+            current = (state_result.selected_service or "").strip()
+            parts = [p.strip() for p in current.split(",") if p.strip()]
+            sections = _list_sections_excluding(set(parts))
+            list_body = LIST_BODY_SUBSEQUENT if state_result.has_seen_list_welcome else LIST_BODY
+            list_header = "" if state_result.has_seen_list_welcome else LIST_HEADER
+            send_interactive_list(
+                phone_number_id,
+                phone,
+                list_header,
+                list_body,
+                LIST_FOOTER,
+                LIST_BUTTON,
+                sections,
+            )
+            set_seen_list_welcome(phone)
+            return True
+        if action_lower == "done":
+            current = (state_result.selected_service or "").strip()
+            if not current:
+                send_text_message(phone_number_id, phone, MULTI_SELECT_ONE)
+                if state_result.has_seen_list_welcome:
+                    send_interactive_buttons(
+                        phone_number_id,
+                        phone,
+                        LIST_BODY_SUBSEQUENT,
+                        ADD_MORE_DONE_BUTTONS,
+                    )
+                else:
+                    sections = _list_sections_excluding(set())
+                    send_interactive_list(
+                        phone_number_id,
+                        phone,
+                        LIST_HEADER,
+                        LIST_BODY,
+                        LIST_FOOTER,
+                        LIST_BUTTON,
+                        sections,
+                    )
+                set_seen_list_welcome(phone)
                 return True
             ids = [p.strip() for p in current.split(",") if p.strip()]
             titles = [ROW_ID_TO_TITLE.get(i, i) for i in ids]
