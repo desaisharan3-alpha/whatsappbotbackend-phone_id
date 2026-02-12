@@ -1,0 +1,48 @@
+{
+  "version": "5.0",
+  "screens": [
+    {
+      "id": "SERVICE_SELECT_SCREEN",
+      "title": "Select services",
+      "terminal": true,
+      "success": true,
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Select services"
+          },
+          {
+            "type": "TextBody",
+            "text": "Choose one or more services, then tap Book Enquiry."
+          },
+          {
+            "type": "CheckboxGroup",
+            "name": "selected_services",
+            "label": "Services",
+            "data-source": [
+              {"id": "web_basic", "title": "Starter Website", "description": "5-page responsive SEO website"},
+              {"id": "web_premium", "title": "Premium Website", "description": "Custom UI/UX corporate website"},
+              {"id": "android_app", "title": "Android App Dev", "description": "Native Android application"},
+              {"id": "ios_app", "title": "iOS App Dev", "description": "iPhone & iPad application"},
+              {"id": "full_app_package", "title": "Full App Package", "description": "Research to launch solution"},
+              {"id": "custom_software", "title": "Custom Software", "description": "Business automation systems"}
+            ],
+            "min-selected-items": 1
+          },
+          {
+            "type": "Footer",
+            "label": "Book Enquiry",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "selected_services": "{{form.selected_services}}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

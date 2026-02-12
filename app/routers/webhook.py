@@ -1,3 +1,4 @@
+import json
 import logging
 from typing import Any
 
@@ -9,7 +10,10 @@ from app.services.message_handler import process_incoming
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/webhook/whatsapp", tags=["webhook"])
+ACTION_FLOW_COMPLETE = "flow_complete"
+FLOW_RESPONSE_KEY_SERVICES = "selected_services"
+
+router = APIRouter(prefix="/whatsapp_webhook", tags=["webhook"])
 
 
 @router.get("", response_class=PlainTextResponse)
@@ -28,15 +32,18 @@ def verify_webhook(
     return PlainTextResponse(hub_challenge)
 
 
-def _extract_action_from_message(msg: dict[str, Any]) -> tuple[str, str | None]:
-    """Extract action string and raw message text from a message. Returns (action, message_text)."""
+def _extract_action_from_message(msg: dict[str, Any]) -> tuple[str, str | None, dict[str, Any] | None]:
+    """Extract action string, raw message text, and optional extra context from a message.
+    Returns (action, message_text, extra_context). extra_context is None unless action is flow_complete.
+    """
     msg_type = msg.get("type") or ""
     message_text: str | None = None
+    extra: dict[str, Any] | None = None
 
     if msg_type == "text":
         text_obj = msg.get("text") or {}
         body = (text_obj.get("body") or "").strip()
-        return (body.lower() if body else "general", body or None)
+        return (body.lower() if body else "general", body or None, None)
 
     if msg_type == "interactive":
         interactive = msg.get("interactive") or {}
@@ -44,14 +51,26 @@ def _extract_action_from_message(msg: dict[str, Any]) -> tuple[str, str | None]:
             reply = interactive.get("button_reply") or {}
             action = (reply.get("id") or reply.get("title") or "general").strip().lower()
             message_text = reply.get("title")
-            return (action, message_text)
+            return (action, message_text, None)
         if interactive.get("type") == "list_reply":
             reply = interactive.get("list_reply") or {}
             action = (reply.get("id") or reply.get("title") or "general").strip().lower()
             message_text = reply.get("title")
-            return (action, message_text)
+            return (action, message_text, None)
+        if interactive.get("type") == "nfm_reply":
+            nfm = interactive.get("nfm_reply") or {}
+            response_json_str = nfm.get("response_json") or "{}"
+            try:
+                data = json.loads(response_json_str)
+            except json.JSONDecodeError:
+                data = {}
+            selected = data.get(FLOW_RESPONSE_KEY_SERVICES)
+            if not isinstance(selected, list):
+                selected = [selected] if selected is not None else []
+            extra = {"flow_selected_services": [str(s) for s in selected if s is not None]}
+            return (ACTION_FLOW_COMPLETE, None, extra)
 
-    return ("general", None)
+    return ("general", None, None)
 
 
 @router.post("")
@@ -84,7 +103,7 @@ async def whatsapp_webhook_post(request: Request):
                     from_id = (msg.get("from") or "").strip()
                     if not from_id:
                         continue
-                    action, message_text = _extract_action_from_message(msg)
+                    action, message_text, extra = _extract_action_from_message(msg)
                     context = {
                         "phone": from_id,
                         "phone_number_id": phone_number_id or settings.whatsapp_phone_id,
@@ -93,6 +112,8 @@ async def whatsapp_webhook_post(request: Request):
                         "message_id": msg.get("id"),
                         "timestamp": msg.get("timestamp"),
                     }
+                    if extra:
+                        context.update(extra)
                     process_incoming(context)
                 except Exception as e:
                     logger.exception("Error processing message: %s", e)

@@ -5,7 +5,11 @@ from app.config import settings
 from app.models.enquiry import Base
 
 engine = (
-    create_engine(settings.database_url, pool_pre_ping=True)
+    create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        connect_args={"sslmode": "require"},
+    )
     if settings.database_url
     else None
 )

@@ -1,4 +1,5 @@
 from app.db.session import engine
+from app.models.contact import Contact
 from app.models.conversation_state import ConversationState
 from app.models.enquiry import Base
 
