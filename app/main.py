@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.db.init_db import init_db
-from app.routers import admin, health, webhook
+from app.routers import admin, health, webhook, products
 
 
 @asynccontextmanager
@@ -39,6 +39,21 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(webhook.router)
 app.include_router(admin.router)
+app.include_router(products.router)
+
+
+@app.get("/")
+def read_root():
+    return {
+        "message": "WhatsApp Automation Backend API",
+        "version": "1.0.0",
+        "endpoints": {
+            "products": "/products",
+            "categories": "/products/categories",
+            "docs": "/docs",
+            "health": "/health"
+        }
+    }
 
 # Serve static files (e.g. logo for welcome image); set WELCOME_IMAGE_URL to https://<your-app>/static/logo.png
 static_dir = Path(__file__).resolve().parent.parent / "static"

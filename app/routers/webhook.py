@@ -104,6 +104,14 @@ async def whatsapp_webhook_post(request: Request):
                     if not from_id:
                         continue
                     action, message_text, extra = _extract_action_from_message(msg)
+                    
+                    # Extract WhatsApp profile name from contacts
+                    whatsapp_name = ""
+                    contacts = value.get("contacts", [])
+                    if contacts:
+                        profile = contacts[0].get("profile", {})
+                        whatsapp_name = profile.get("name", "")
+                    
                     context = {
                         "phone": from_id,
                         "phone_number_id": phone_number_id or settings.whatsapp_phone_id,
@@ -111,6 +119,7 @@ async def whatsapp_webhook_post(request: Request):
                         "message_text": message_text,
                         "message_id": msg.get("id"),
                         "timestamp": msg.get("timestamp"),
+                        "whatsapp_name": whatsapp_name,
                     }
                     if extra:
                         context.update(extra)
