@@ -22,8 +22,7 @@ class ConversationMessage(Base):
 
     def __repr__(self):
         return f"<ConversationMessage(id='{self.id}', phone='{self.phone}', sender='{self.sender}')>"
-#print(message)
+#print(message) function 
 
 #You’ll see something like:
-
 #<ConversationMessage(id='1234', phone='+91...', sender='user')>

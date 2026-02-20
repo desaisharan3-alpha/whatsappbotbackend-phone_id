@@ -28,6 +28,7 @@ from app.models.conversation_state import ConversationState
 from app.models.conversation_message import ConversationMessage
 from app.models.service_selection import ServiceSelection
 from app.models.customer import Customer
+from app.models.user import User
 from app.models.product import Product
 from app.models.category import Category
 target_metadata = Base.metadata
@@ -36,7 +37,7 @@ target_metadata = Base.metadata
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
-
+'
     This configures the context with just a URL
     and not an Engine, though an Engine is acceptable
     here as well.  By skipping the Engine creation

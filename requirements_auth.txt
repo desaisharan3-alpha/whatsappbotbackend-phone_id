@@ -1,0 +1,13 @@
+# Add these packages to requirements.txt for authentication
+
+# Password hashing
+passlib[bcrypt]==1.7.4
+
+# JWT token handling
+python-jose[cryptography]==3.3.0
+
+# Email validation
+email-validator==2.1.0
+
+# OAuth2 support (FastAPI includes this, but ensuring compatibility)
+python-multipart==0.0.6

@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.db.init_db import init_db
-from app.routers import admin, health, webhook, products
+from app.routers import admin, health, webhook, products, auth
 
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ app.include_router(health.router)
 app.include_router(webhook.router)
 app.include_router(admin.router)
 app.include_router(products.router)
+app.include_router(auth.router)
 
 
 @app.get("/")
@@ -50,6 +51,7 @@ def read_root():
         "endpoints": {
             "products": "/products",
             "categories": "/products/categories",
+            "auth": "/auth",
             "docs": "/docs",
             "health": "/health"
         }
